@@ -6,8 +6,8 @@ if not (REPENTANCE or REPENTANCE_PLUS) then return end
 if not EID then return end
 if EIDKR then return end
 
-local currentStrVersion = "v2.8 2025-07-04"
-local currentVersion = 20800
+local currentStrVersion = "v2.82 2025-11-30"
+local currentVersion = 20820
 
 if InventoryDescriptions then
 	if currentVersion <= InventoryDescriptions.intversion then
@@ -888,6 +888,7 @@ function idesc:resetEntries()
 	istate.listprops.max = 1
 	istate.listprops.listonly = false
 	EID:hidePermanentText()
+	EID.ForceRefreshCache = true
 	for i=0, game:GetNumPlayers()-1 do
 		local player = Isaac.GetPlayer(i)
 		local data = player:GetData()
@@ -938,6 +939,7 @@ function idesc:recalculateOffset()
 	local x,y = EID:getScreenSize().X, EID:getScreenSize().Y
 	istate.listprops.screenx = x
 	istate.listprops.screeny = y
+	EID.ForceRefreshCache = true
 end
 
 --#endregion
@@ -1013,6 +1015,7 @@ function idesc:Update(player)
 					istate.listprops.current = listprops.max
 					istate.listprops.offset = math.max((math.ceil(listprops.max / columns) * columns) - (listcount * columns), 0)
 				end
+				EID.ForceRefreshCache = true
 			elseif Input.IsActionTriggered(ButtonAction.ACTION_SHOOTRIGHT, player.ControllerIndex or 0) then
 				inputready = false
 				istate.listprops.current = listprops.current + 1
@@ -1023,16 +1026,18 @@ function idesc:Update(player)
 					istate.listprops.current = 1
 					istate.listprops.offset = 0
 				end
+				EID.ForceRefreshCache = true
 			elseif Input.IsActionTriggered(ButtonAction.ACTION_SHOOTUP, player.ControllerIndex or 0) then
 				inputready = false
 				istate.listprops.current = listprops.current - columns
-				if listprops.current - listprops.offset < 0 and listprops.offset > 0 then
+				if listprops.current - listprops.offset <= 0 and listprops.offset > 0 then
 					istate.listprops.offset = math.max(listprops.offset - columns, 0)
 				end
 				if listprops.current <= 0 then
 					istate.listprops.current = listprops.max
 					istate.listprops.offset = math.max((math.ceil(listprops.max / columns) * columns) - (listcount * columns), 0)
 				end
+				EID.ForceRefreshCache = true
 			elseif Input.IsActionTriggered(ButtonAction.ACTION_SHOOTDOWN, player.ControllerIndex or 0) then
 				inputready = false
 				local cr = istate.listprops.current
@@ -1048,6 +1053,7 @@ function idesc:Update(player)
 						istate.listprops.offset = istate.listprops.offset + columns
 					end
 				end
+				EID.ForceRefreshCache = true
 			end
 		else
 			if Input.IsActionTriggered(ButtonAction.ACTION_SHOOTUP, player.ControllerIndex or 0) then
@@ -1060,6 +1066,7 @@ function idesc:Update(player)
 					istate.listprops.current = listprops.max
 					istate.listprops.offset = (listprops.max - listcount) > 0 and listprops.max - listcount or 0
 				end
+				EID.ForceRefreshCache = true
 			elseif Input.IsActionTriggered(ButtonAction.ACTION_SHOOTLEFT, player.ControllerIndex or 0) then
 				inputready = false
 				istate.listprops.current = listprops.current - listcount
@@ -1071,6 +1078,7 @@ function idesc:Update(player)
 					istate.listprops.current = 1
 					istate.listprops.offset = 0
 				end
+				EID.ForceRefreshCache = true
 			elseif Input.IsActionTriggered(ButtonAction.ACTION_SHOOTDOWN, player.ControllerIndex or 0) then
 				inputready = false
 				istate.listprops.current = listprops.current + 1
@@ -1081,6 +1089,7 @@ function idesc:Update(player)
 					istate.listprops.current = 1
 					istate.listprops.offset = 0
 				end
+				EID.ForceRefreshCache = true
 			elseif Input.IsActionTriggered(ButtonAction.ACTION_SHOOTRIGHT, player.ControllerIndex or 0) and (listprops.current + listcount) < listprops.max then
 				inputready = false
 				istate.listprops.current = listprops.current + listcount
@@ -1093,6 +1102,7 @@ function idesc:Update(player)
 					istate.listprops.current = listprops.max
 					istate.listprops.offset = listprops.max - listcount
 				end
+				EID.ForceRefreshCache = true
 			end
 		end
 	end
