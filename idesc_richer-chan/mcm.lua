@@ -416,8 +416,34 @@ MCM.AddSetting(
 		end
 	}
 )
+MCM.AddSetting(
+	"Inventory Desc",
+	{
+		Type = ModConfigMenu.OptionType.BOOLEAN,
+		CurrentSetting = function()
+			return idesc:getOptions("detailedinfo")
+		end,
+		Display = function()
+			local onOff = "False"
+			if idesc:getOptions("detailedinfo") then
+				onOff = "True"
+			end
+			return (isKorean() and "추가 정보 : " or 'Detailed info: ') .. onOff
+		end,
+		OnChange = function(currentBool)
+			idesc:setOptions("detailedinfo", currentBool)
+		end,
+		Info = function ()
+			return isKorean() and {
+				"알약/에덴/D8, 모드 시스템 등을 표시합니다.",
+			} or {
+				"Shows extra informations, such as Pill/Eden/D8 stats, or mod systems",
+			}
+		end
+	}
+)
 
-local behaviors = {"slowdown", "normal", "nolist"}
+local behaviors = {"slowdown", "normal", "nolist", "legacy"}
 MCM.AddSetting(
 	"Inventory Desc",
 	{
@@ -426,7 +452,7 @@ MCM.AddSetting(
 			return AnIndexOf(behaviors, idesc:getOptions("invonbattle"))
 		end,
 		Minimum = 1,
-		Maximum = 3,
+		Maximum = 4,
 		ModifyBy = 1,
 		Display = function()
 			return (isKorean() and "백그라운드 행동 : " or "Background behavior: ") .. (idesc:getOptions("invonbattle") or "slowdown")
@@ -436,12 +462,12 @@ MCM.AddSetting(
 		end,
 		Info = function ()
 			return isKorean() and {
-				"InvDesc 행동 여부를 설정합니다. (기본값 : slowdown)",
-				"slowdown: 불릿타임, nolist : 적이 있을 때 목록 강제 해제, normal : 항상 표시",
+				"목록 표시 행동을 설정합니다. (기본값 : slowdown)",
+				"slowdown: 불릿타임, nolist: 적이 없을 때만, normal: 항상 표시, legacy: 구버전",
 			} or {
 				"List behavior (Default = slowdown)",
 				"slowdown: Blue Archive-ish bullet time",
-				"nolist : Disallow list on battle, normal : Always show list",
+				"nolist : Disallow list on battle, normal : Always show list, legacy: time stop",
 			}
 		end
 	}
@@ -478,6 +504,34 @@ MCM.AddSetting(
 		Info = {
 			"",
 		}
+	}
+)
+MCM.AddSetting(
+	"Inventory Desc",
+	{
+		Type = ModConfigMenu.OptionType.BOOLEAN,
+		CurrentSetting = function()
+			return idesc:getOptions("allowinnertext")
+		end,
+		Display = function()
+			local onOff = "False"
+			if idesc:getOptions("allowinnertext") then
+				onOff = "True"
+			end
+			return (isKorean() and "프레임 내부 텍스트 : " or 'Frame text: ') .. onOff
+		end,
+		OnChange = function(currentBool)
+			idesc:setOptions("allowinnertext", currentBool)
+		end,
+		Info = function ()
+			return isKorean() and {
+				"내부 텍스트를 표시합니다.",
+				"각 항목 우상단에 아이템 번호 등이 표시됩니다.",
+			} or {
+				"Allows inner text for frame",
+				"Shows various text such as collectible/trinket ids",
+			}
+		end
 	}
 )
 MCM.AddSetting(

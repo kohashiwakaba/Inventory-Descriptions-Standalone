@@ -204,9 +204,11 @@ idesc.options = {
 	invonbattle = "slowdown",
 	invpassivehistorymode = "id",
 	mouseaction = true,
+	detailedinfo = true,
+	allowinnertext = true,
 }
 include("idesc_richer-chan.mcm")
---include("idesc_richer-chan.imgui")
+include("idesc_richer-chan.imgui")
 
 if _wakaba then
 
@@ -563,6 +565,19 @@ local demoFrames = {
 	frameProperties.VIRTUES,
 }
 
+local legacyToFrame2 = {
+	idleicon = frameProperties.DEFAULT,
+	selicon = frameProperties.HIGHLIGHT,
+	lemegetonicon = frameProperties.LEMEGETON,
+	q0icon = frameProperties.QUALITY0,
+	q1icon = frameProperties.QUALITY1,
+	q2icon = frameProperties.QUALITY2,
+	q3icon = frameProperties.QUALITY3,
+	q4icon = frameProperties.QUALITY4,
+	q5icon = frameProperties.QUALITY5,
+	q6icon = frameProperties.QUALITY6,
+}
+
 ---@param entry InventoryDescEntry
 ---@param isHighlighted? boolean
 ---@return InventoryDescColorEntry
@@ -591,6 +606,12 @@ function idesc:getFrame2(entry, isHighlighted)
 		res.Top = res.Top or 10
 		res.Back = res.Back or 0
 		return res
+	elseif entry and entry.Frame then
+		for name, frameProps in pairs(legacyToFrame2) do
+			if idesc.options[name] == entry.Frame then
+				return frameProps
+			end
+		end
 	end
 	return frameProperties.DEFAULT
 end
@@ -1135,6 +1156,7 @@ end
 
 ---@return InventoryDescEntry[]
 function idesc:getPillStatus()
+	if not idesc:getOptions("detailedinfo") then return end
 	local entries = {} ---@type InventoryDescEntry[]
 	---@type InventoryDescEntry
 	local entry = {
@@ -1175,7 +1197,7 @@ end
 
 ---@return InventoryDescEntry[]
 function idesc:getD8Status()
-	if not REPENTOGON then return end
+	if not idesc:getOptions("detailedinfo") then return end
 	local entries = {} ---@type InventoryDescEntry[]
 	for _, player in ipairs(PlayerManager.GetPlayers()) do
 		local speed = player:GetD8SpeedModifier()
@@ -1234,7 +1256,7 @@ end
 
 --#region
 function idesc:getOptions(optionKey, fallback)
-	if _wakaba then
+	if richerchan and wakaba then
 		return wakaba:getOptionValue(optionKey) or fallback
 	end
 	local game_save = saveManager.GetPersistentSave()
@@ -1242,11 +1264,16 @@ function idesc:getOptions(optionKey, fallback)
 		local legacy_save = saveManager.GetSettingsSave()
 		game_save.richerOptions = legacy_save or {}
 	end
-	return game_save.richerOptions[optionKey] or idesc.options[optionKey] or fallback
+	if game_save.richerOptions[optionKey] ~= nil then
+		return game_save.richerOptions[optionKey]
+	elseif idesc.options[optionKey] ~= nil then
+		return idesc.options[optionKey]
+	end
+	return fallback
 end
 
 function idesc:setOptions(optionKey, value)
-	if _wakaba then
+	if richerchan and wakaba then
 		wakaba:setOptionValue(optionKey, value)
 		return
 	end
@@ -1289,9 +1316,7 @@ function idesc:getDeathCertificateEntries()
 						Variant = PickupVariant.PICKUP_COLLECTIBLE,
 						SubType = entryIndex,
 						AllowModifiers = modifiers,
-						Frame = function()
-							return idesc:getOptions("q"..quality.."icon")
-						end,
+						Frame2 = frameProperties.COLLECTIBLE,
 						LeftIcon = "{{Quality"..quality.."}}",
 						InnerText = entryIndex,
 						ExtraParams = r.SafeGridIndex,
@@ -1328,7 +1353,7 @@ idesc.CachedModSystemEntries = {
 
 idesc:AddPriorityCallback(ModCallbacks.MC_POST_MODS_LOADED, CallbackPriority.LATE + 2000, function ()
 
-	local descData = _wakaba and wakaba.descriptions.eid["en_us"] or idesc.richer_descriptions["en_us"]
+	local descData = (richerchan and wakaba.descriptions.eid["en_us"]) or idesc.richer_descriptions["en_us"]
 	for key, itemDesc in pairs(descData) do
 		local d = itemDesc._descType
 		local t, v, s, fallback = spliceKey(key)
@@ -1394,6 +1419,7 @@ function idesc:getTransformations()
 end
 
 function idesc:getModSystems()
+	if not idesc:getOptions("detailedinfo") then return end
 	local entries = {} ---@type InventoryDescEntry[]
 	for key, desc in pairs(idesc.CachedModSystemEntries) do
 		if not desc.DisplayIf or desc.DisplayIf() then
@@ -2304,6 +2330,7 @@ idesc.InvDescCheckFrame = 0
 
 -- 블루 아카이브 불릿타임, 와카바 모드 한정으로만 적용
 idesc:AddCallback(ModCallbacks.MC_PRE_PLAYER_RENDER, function (_, player) ---@param player EntityPlayer
+	local istate = idesc.state
 	if idesc:getOptions("invonbattle") ~= "slowdown" or not istate.showList then return end
 	local currentFrame = Isaac.GetFrameCount()
 	if currentFrame <= idesc.InvDescCheckFrame or currentFrame % 45 == 0 then return end
@@ -2316,8 +2343,9 @@ idesc:AddCallback(ModCallbacks.MC_PRE_PLAYER_RENDER, function (_, player) ---@pa
 end)
 
 idesc:AddCallback(ModCallbacks.MC_PRE_UPDATE, function(_)
-	if idesc:getOptions("invonbattle") ~= "slowdown" then return end
 	local istate = idesc.state
+	if idesc:getOptions("invonbattle") == "legacy" and istate.showList then return true end
+	if idesc:getOptions("invonbattle") ~= "slowdown" then return end
 	if istate.showList then
 		if Isaac.GetFrameCount() % 45 ~= 0 then
 			return true
@@ -2341,9 +2369,8 @@ function idesc:tti(min, max, allow_mod, filter)
 				Variant = PickupVariant.PICKUP_COLLECTIBLE,
 				SubType = i,
 				AllowModifiers = allow_mod,
-				Frame = function()
-					return idesc:getOptions("q"..quality.."icon")
-				end,
+				Frame2 = frameProperties.COLLECTIBLE,
+				InnerText = i,
 				LeftIcon = "{{Quality"..quality.."}}",
 			}
 			table.insert(entries, entry)
@@ -2364,6 +2391,7 @@ function idesc:ttt(min, max, allow_mod, isGolden, filter)
 				Type = idescEIDType.TRINKET,
 				Variant = PickupVariant.PICKUP_TRINKET,
 				SubType = isGolden and i + 32678 or i,
+				InnerText = i,
 				AllowModifiers = allow_mod or isGolden,
 			}
 			table.insert(entries, entry)
@@ -2383,6 +2411,7 @@ function idesc:ttc(min, max, allow_mod, filter)
 				Type = idescEIDType.CARD,
 				Variant = PickupVariant.PICKUP_TAROTCARD,
 				SubType = i,
+				InnerText = i,
 				AllowModifiers = allow_mod,
 			}
 			table.insert(entries, entry)
@@ -2468,9 +2497,7 @@ function idesc:tme()
 					SubType = i,
 					AllowModifiers = true,
 					InnerText = i,
-					Frame = function()
-						return idesc:getOptions("q"..quality.."icon")
-					end,
+					Frame2 = frameProperties.COLLECTIBLE,
 					LeftIcon = "{{Quality"..quality.."}}",
 				}
 				table.insert(entries, entry)
@@ -2493,9 +2520,7 @@ function idesc:tme()
 					SubType = entryIndex,
 					AllowModifiers = true,
 					InnerText = entryIndex,
-					Frame = function()
-						return idesc:getOptions("q"..quality.."icon")
-					end,
+					Frame2 = frameProperties.COLLECTIBLE,
 					LeftIcon = "{{Quality"..quality.."}}",
 				}
 				table.insert(entries, entry)

@@ -1,6 +1,8 @@
 ---@meta
 ---@diagnostic disable: lowercase-global
 ---@diagnostic disable: unsupport-symbol
+wakaba = {}
+richerchan = {}
 REPENTOGON = {}
 ModConfigMenu = {}
 ModConfigMenuPopupGfx = {}
