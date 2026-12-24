@@ -201,8 +201,12 @@ idesc.options = {
 	invloopvolume = 2,
 	-- 3.0 additions
 	frametype = 0,
+	invonbattle = "slowdown",
+	invpassivehistorymode = "id",
+	mouseaction = true,
 }
-
+include("idesc_richer-chan.mcm")
+--include("idesc_richer-chan.imgui")
 
 if _wakaba then
 
@@ -467,6 +471,13 @@ function idesc:removeBlacklist(category, target, entry)
 	end
 end
 
+---@param e Entity|EntityRef
+---@return EntityConfigEntity?
+function idesc:getEntityConfig(e)
+	local eConf = EntityConfig.GetEntity(e.Type, e.Variant, e.SubType)
+	return eConf
+end
+
 --#endregion
 
 --#region frame stuff
@@ -615,10 +626,87 @@ end
 
 --#region insert descriptions here
 
-idesc.descriptions = {}
+local idsynced = false
+idesc.descriptions = {
+	en_us = {},
+}
+idesc.richer_descriptions = {}
 --example. check idesc_richer-chan/descriptions.lua
 include("idesc_richer-chan.descriptions.en_us")
 include("idesc_richer-chan.descriptions.ko_kr")
+
+function idesc:initWakabaDescriptions()
+	if not idsynced then
+		for key, itemDesc in pairs(idesc.richer_descriptions["en_us"]) do
+			local d = itemDesc._descType
+			local n = itemDesc.Name
+			local t, v, s, fallback = spliceKey(key)
+			--print(t, v, s, d, n)
+
+			if not (t and v and s) then
+			elseif d == "transformation_vanilla" then
+			elseif d == "transformation" then
+			elseif d == "collectible" then
+			elseif d == "trinket" then
+			elseif d == "curse" or d == "curse_vanilla" then
+				EID:AddIconToObject(idescEIDType.CURSE, idescEIDVariant.DEFAULT, s, itemDesc.Icon)
+			end
+		end
+		idsynced = true
+	end
+
+	local conf = Isaac.GetItemConfig()
+	for lang, wakabaDescTables in pairs(idesc.richer_descriptions) do
+		for key, itemDesc in pairs(wakabaDescTables) do
+			for k, v in pairs(itemDesc) do
+				if type(itemDesc[k]) == "string" then
+					itemDesc[k] = string.gsub(itemDesc[k], "#$", "")
+				end
+			end
+			local d = itemDesc._descType
+			local n = itemDesc.Name
+			local t, v, s, fallback = spliceKey(key)
+			if not (t and v and s) then
+			elseif d == "transformation" then
+				local formDesc = itemDesc.Description
+				EID:addEntity(t, v, s, n, formDesc, lang)
+				EID:createTransformation(itemDesc.TransKey, n, lang)
+				EID:AddIconToObject(t, v, s, itemDesc.Icon or itemDesc.TransKey)
+				EID.descriptions[lang].custom[t .. "." .. v .. "." .. s][4] = d.ModName
+			elseif d == "player_vanilla" then
+				-- Inventory Desc
+				local idDesc = itemDesc.Description
+				EID:addEntity(InvDescEIDType.PLAYER, idescEIDVariant.DEFAULT, s, n, idDesc, lang)
+				--print("EID:addEntity(",wakaba.INVDESC_TYPE_PLAYER,", ",wakaba.INVDESC_VARIANT,", ",s,", ",n,", ",idDesc,", ",lang,")")
+			elseif d == "player" then
+				-- Reminder Desc
+				local shortDesc = itemDesc.Short
+				EID:addCharacterInfo(s, shortDesc, n, lang)
+				-- Birthright
+				local brDesc = itemDesc.Birthright
+				EID:addBirthright(s, brDesc, n, lang)
+				-- Inventory Desc
+				local idDesc = itemDesc.Description
+				EID:addEntity(InvDescEIDType.PLAYER, idescEIDVariant.DEFAULT, s, n, idDesc, lang)
+				EID.descriptions[lang].custom[InvDescEIDType.PLAYER .. "." .. idescEIDVariant.DEFAULT .. "." .. s][4] = d.ModName
+			elseif d == "collectible_vanilla" then
+			elseif d == "collectible" then
+			elseif d == "trinket_vanilla" then
+			elseif d == "trinket" then
+			elseif d == "card" then
+			elseif d == "pill" then
+			elseif d == "curse" or d == "curse_vanilla" then
+				local desc = itemDesc.Description
+				EID:addEntity(InvDescEIDType.CURSE, idescEIDVariant.DEFAULT, s, n, desc, lang)
+			elseif d == "familiar" then
+			elseif d == "itempool" then
+			else
+			end
+		end
+	end
+end
+
+idesc:AddCallback(ModCallbacks.MC_POST_SAVESLOT_LOAD, idesc.initWakabaDescriptions)
 
 ---Recommended to manage descriptions into external files / 별도의 설명 파일에서 관리하는 것을 추천
 --[[
@@ -680,7 +768,7 @@ function idesc:getPlayers()
 				IconRenderOffset = Vector(-16.5, 1),
 				InitCursorPos = (idesc:getOptions("invinitcursor") == "character"),
 			}
-			if REPENTOGON and (player:GetPlayerType() == PlayerType.PLAYER_EDEN or player:GetPlayerType() == PlayerType.PLAYER_EDEN_B) then
+			if (player:GetPlayerType() == PlayerType.PLAYER_EDEN or player:GetPlayerType() == PlayerType.PLAYER_EDEN_B) then
 				local desc = EID:getDescriptionObj(idescEIDType.PLAYER, idescVar, entryIndex, nil, false)
 				local edenDesc = desc.Description
 				local function color(s)
@@ -780,7 +868,6 @@ end
 
 ---@return InventoryDescEntry[]
 function idesc:getVoidedActives()
-	if not REPENTOGON then return end
 	local ei = {}
 	local entries = {} ---@type InventoryDescEntry[]
 	for i = 0, game:GetNumPlayers() - 1 do
@@ -866,7 +953,7 @@ end
 function idesc:getPassives()
 	local ei = {}
 	local entries = {} ---@type InventoryDescEntry[]
-	if idesc:getOptions("invpassivehistorymode") ~= 0 then
+	if idesc:getOptions("invpassivehistorymode") ~= "id" then
 		for i = 0, game:GetNumPlayers() - 1 do
 			local player = Isaac.GetPlayer(i)
 			local playerType = player:GetPlayerType()
@@ -885,7 +972,7 @@ function idesc:getPassives()
 						Frame2 = "COLLECTIBLE",
 						LeftIcon = "{{Quality"..quality.."}}",
 						InnerText = entryIndex,
-						ExtraIcon = EID.ItemPoolTypeToMarkup[history:GetItemPoolType()],
+						ExtraIcon = (idesc:getOptions("invpassivehistorymode") ~= "history_noicon" and EID.ItemPoolTypeToMarkup[history:GetItemPoolType()]),
 						ItemPoolType = history:GetItemPoolType(),
 						InitCursorPos = (idesc:getOptions("invinitcursor") == "collectible" or idesc:getOptions("invinitcursor") == "collectible_modded"),
 					}
@@ -969,7 +1056,7 @@ function idesc:getTrinkets()
 					SubType = entryIndex,
 					InnerText = entryIndex,
 					Frame2 = "TRINKET",
-					IsGolden = (REPENTOGON and player:HasGoldenTrinket(entryIndex)) or false,
+					IsGolden = player:HasGoldenTrinket(entryIndex) or false,
 					InitCursorPos = (idesc:getOptions("invinitcursor") == "trinket"),
 				}
 				table.insert(entries, entry)
@@ -1150,7 +1237,12 @@ function idesc:getOptions(optionKey, fallback)
 	if _wakaba then
 		return wakaba:getOptionValue(optionKey) or fallback
 	end
-	return idesc.options[optionKey] or fallback
+	local game_save = saveManager.GetPersistentSave()
+	if not game_save.richerOptions then
+		local legacy_save = saveManager.GetSettingsSave()
+		game_save.richerOptions = legacy_save or {}
+	end
+	return game_save.richerOptions[optionKey] or idesc.options[optionKey] or fallback
 end
 
 function idesc:setOptions(optionKey, value)
@@ -1158,7 +1250,13 @@ function idesc:setOptions(optionKey, value)
 		wakaba:setOptionValue(optionKey, value)
 		return
 	end
-	idesc.options[optionKey] = value
+	local game_save = saveManager.GetPersistentSave()
+	if not game_save.richerOptions then
+		local legacy_save = saveManager.GetSettingsSave()
+		game_save.richerOptions = legacy_save or {}
+	end
+	game_save.richerOptions[optionKey] = value
+	saveManager.Save()
 end
 
 function idesc:getBasicEntries(init)
@@ -1219,132 +1317,130 @@ idesc:AddPriorityCallback("WakabaCallbacks.INVENTORY_DESCRIPTIONS_BASIC_ENTRIES"
 idesc:AddPriorityCallback("WakabaCallbacks.INVENTORY_DESCRIPTIONS_BASIC_ENTRIES", -260, function (_) return idesc:getTrinkets() end)
 idesc:AddPriorityCallback("WakabaCallbacks.INVENTORY_DESCRIPTIONS_BASIC_ENTRIES", -240, function (_) return idesc:getItemWisps() end)
 
-if REPENTOGON then
-	---@type table<string, WakabaDescriptionEntry>
-	idesc.CachedTransformationEntries = {
+---@type table<string, WakabaDescriptionEntry>
+idesc.CachedTransformationEntries = {
 
-	}
-	---@type table<string, WakabaDescriptionEntry>
-	idesc.CachedModSystemEntries = {
+}
+---@type table<string, WakabaDescriptionEntry>
+idesc.CachedModSystemEntries = {
 
-	}
-	
-	idesc:AddPriorityCallback(ModCallbacks.MC_POST_MODS_LOADED, CallbackPriority.LATE + 2000, function ()
+}
 
-		local descData = _wakaba and wakaba.descriptions.eid["en_us"] or idesc.richer_descriptions["en_us"]
-		for key, itemDesc in pairs(descData) do
-			local d = itemDesc._descType
-			local t, v, s, fallback = spliceKey(key)
-			if not (t and v and s) then
-			elseif d == "transformation" or d == "transformation_vanilla" then
-				idesc.CachedTransformationEntries[key] = itemDesc
-				idesc.CachedTransformationEntries[key].TransNullID = v >= 0 and v
-				idesc.CachedTransformationEntries[key].TransFormID = s >= 0 and s
-			elseif d == "system" or d == "extra" then
-				idesc.CachedModSystemEntries[key] = itemDesc
+idesc:AddPriorityCallback(ModCallbacks.MC_POST_MODS_LOADED, CallbackPriority.LATE + 2000, function ()
+
+	local descData = _wakaba and wakaba.descriptions.eid["en_us"] or idesc.richer_descriptions["en_us"]
+	for key, itemDesc in pairs(descData) do
+		local d = itemDesc._descType
+		local t, v, s, fallback = spliceKey(key)
+		if not (t and v and s) then
+		elseif d == "transformation" or d == "transformation_vanilla" then
+			idesc.CachedTransformationEntries[key] = itemDesc
+			idesc.CachedTransformationEntries[key].TransNullID = v >= 0 and v
+			idesc.CachedTransformationEntries[key].TransFormID = s >= 0 and s
+		elseif d == "system" or d == "extra" then
+			idesc.CachedModSystemEntries[key] = itemDesc
+		end
+	end
+
+end)
+
+function idesc:getTransformations()
+	local ei = {}
+	local ep = {}
+	local entries = {} ---@type InventoryDescEntry[]
+	for _, player in ipairs(PlayerManager.GetPlayers()) do
+		for key, v in pairs(idesc.CachedTransformationEntries) do
+			local nullItemID = v.TransNullID
+			local playerFormID = v.TransFormID
+			if (nullItemID and not ei[nullItemID] and player:GetEffects():HasNullEffect(nullItemID)) 
+			or (playerFormID and not ep[playerFormID] and player:HasPlayerForm(playerFormID))
+			then
+				local entry = {
+					Type = -994,
+					Variant = nullItemID or -2,
+					SubType = playerFormID or -2,
+					Frame2 = "TRANSFORMATION",
+					LeftIcon = "{{Player"..player:GetPlayerType().."}}",
+					Icon = "{{".. (v.Icon or v.TransKey) .."}}",
+					InnerText = "TS",
+					TempSort = #entries,
+				}
+				table.insert(entries, entry)
+				if nullItemID then
+					ei[nullItemID] = true
+				end
+				if playerFormID then
+					ep[playerFormID] = true
+				end
 			end
 		end
-
+	end
+	table.sort(entries, function (a, b)
+		local as = a.SubType == -2 and (99999) or a.SubType
+		local bs = b.SubType == -2 and (99999) or b.SubType
+		local av = a.Variant
+		local bv = b.Variant
+		local at = a.TempSort
+		local bt = b.TempSort
+		if as ~= bs then
+			return as < bs
+		elseif av ~= bv then
+			return av < bv
+		else
+			return at < bt
+		end
 	end)
-
-	function idesc:getTransformations()
-		local ei = {}
-		local ep = {}
-		local entries = {} ---@type InventoryDescEntry[]
-		for _, player in ipairs(PlayerManager.GetPlayers()) do
-			for key, v in pairs(idesc.CachedTransformationEntries) do
-				local nullItemID = v.TransNullID
-				local playerFormID = v.TransFormID
-				if (nullItemID and not ei[nullItemID] and player:GetEffects():HasNullEffect(nullItemID)) 
-				or (playerFormID and not ep[playerFormID] and player:HasPlayerForm(playerFormID))
-				then
-					local entry = {
-						Type = -994,
-						Variant = nullItemID or -2,
-						SubType = playerFormID or -2,
-						Frame2 = "TRANSFORMATION",
-						LeftIcon = "{{Player"..player:GetPlayerType().."}}",
-						Icon = "{{".. (v.Icon or v.TransKey) .."}}",
-						InnerText = "TS",
-						TempSort = #entries,
-					}
-					table.insert(entries, entry)
-					if nullItemID then
-						ei[nullItemID] = true
-					end
-					if playerFormID then
-						ep[playerFormID] = true
-					end
-				end
-			end
-		end
-		table.sort(entries, function (a, b)
-			local as = a.SubType == -2 and (99999) or a.SubType
-			local bs = b.SubType == -2 and (99999) or b.SubType
-			local av = a.Variant
-			local bv = b.Variant
-			local at = a.TempSort
-			local bt = b.TempSort
-			if as ~= bs then
-				return as < bs
-			elseif av ~= bv then
-				return av < bv
-			else
-				return at < bt
-			end
-		end)
-		return entries
-	end
-
-	function idesc:getModSystems()
-		local entries = {} ---@type InventoryDescEntry[]
-		for key, desc in pairs(idesc.CachedModSystemEntries) do
-			if not desc.DisplayIf or desc.DisplayIf() then
-				local t, v, s, fallback = spliceKey(key)
-				if t and v and s then
-					local descObj = EID:getDescriptionObj(t, v, s)
-					local mod = EID.ModIndicator[descObj.ModName]
-					local modName = mod and mod.Name or descObj.ModName
-					local modIcon = mod and mod.Icon or "CustomTransformation"
-					---@type InventoryDescEntry
-					local entry = {
-						Type = t,
-						Variant = v,
-						SubType = s,
-						Frame2 = desc.Frame2 or "SYSTEM",
-						InnerText = "sys",
-						Icon = "{{"..desc.Icon.."}}",
-						IconRenderOffset = Vector(-16.5, 1),
-						LeftIcon = "{{"..(desc.LeftIcon or modIcon).."}}",
-						--ListSecondaryTitle = modName,
-						--OverrideDesc = "",
-						ExtraIcon = desc.ExtraIcon and ( "{{"..desc.ExtraIcon.."}}"),
-						TempSort = #entries,
-					}
-					table.insert(entries, entry)
-				end
-			end
-		end
-		table.sort(entries, function (a, b)
-			local as = a.SubType
-			local bs = b.SubType
-			local av = a.Variant
-			local bv = b.Variant
-			local at = a.TempSort
-			local bt = b.TempSort
-			if av ~= bv then
-				return av < bv
-			elseif as ~= bs then
-				return as < bs
-			else
-				return at < bt
-			end
-		end)
-		return entries
-	end
-	idesc:AddPriorityCallback("WakabaCallbacks.INVENTORY_DESCRIPTIONS_BASIC_ENTRIES", -339, function (_) return idesc:getTransformations() end)
-	idesc:AddPriorityCallback("WakabaCallbacks.INVENTORY_DESCRIPTIONS_BASIC_ENTRIES", -395, function (_) return idesc:getModSystems() end)
+	return entries
 end
+
+function idesc:getModSystems()
+	local entries = {} ---@type InventoryDescEntry[]
+	for key, desc in pairs(idesc.CachedModSystemEntries) do
+		if not desc.DisplayIf or desc.DisplayIf() then
+			local t, v, s, fallback = spliceKey(key)
+			if t and v and s then
+				local descObj = EID:getDescriptionObj(t, v, s)
+				local mod = EID.ModIndicator[descObj.ModName]
+				local modName = mod and mod.Name or descObj.ModName
+				local modIcon = mod and mod.Icon or "CustomTransformation"
+				---@type InventoryDescEntry
+				local entry = {
+					Type = t,
+					Variant = v,
+					SubType = s,
+					Frame2 = desc.Frame2 or "SYSTEM",
+					InnerText = "sys",
+					Icon = "{{"..desc.Icon.."}}",
+					IconRenderOffset = Vector(-16.5, 1),
+					LeftIcon = "{{"..(desc.LeftIcon or modIcon).."}}",
+					--ListSecondaryTitle = modName,
+					--OverrideDesc = "",
+					ExtraIcon = desc.ExtraIcon and ( "{{"..desc.ExtraIcon.."}}"),
+					TempSort = #entries,
+				}
+				table.insert(entries, entry)
+			end
+		end
+	end
+	table.sort(entries, function (a, b)
+		local as = a.SubType
+		local bs = b.SubType
+		local av = a.Variant
+		local bv = b.Variant
+		local at = a.TempSort
+		local bt = b.TempSort
+		if av ~= bv then
+			return av < bv
+		elseif as ~= bs then
+			return as < bs
+		else
+			return at < bt
+		end
+	end)
+	return entries
+end
+idesc:AddPriorityCallback("WakabaCallbacks.INVENTORY_DESCRIPTIONS_BASIC_ENTRIES", -339, function (_) return idesc:getTransformations() end)
+idesc:AddPriorityCallback("WakabaCallbacks.INVENTORY_DESCRIPTIONS_BASIC_ENTRIES", -395, function (_) return idesc:getModSystems() end)
 
 ---@param entries InventoryDescEntry[]
 ---@param stopTimer boolean
@@ -1365,7 +1461,7 @@ function idesc:showEntries(entries, listType, stopTimer, listOnly, propName)
 	istate.listprops.listonly = listOnly
 	istate.listprops.listmode = listType or idesc:getOptions("invlistmode", "list")
 	istate.listprops.name = propName or "basic"
-	wakaba.InvDescCheckFrame = Isaac.GetFrameCount() + 1
+	idesc.InvDescCheckFrame = Isaac.GetFrameCount() + 1
 	if istate.showList then
 		Isaac.RunCallbackWithParam("WakabaCallbacks.INVENTORY_DESCRIPTIONS_POST_LIST_OPEN", propName)
 	end
@@ -1381,11 +1477,11 @@ end
 ---@return InventoryDescEntry[]
 function idesc:appendCurrentEntries(newEntries)
 	if not istate.showList then
-		wakaba.Log("Invdesc is not showing! skipping appendCurrentEntries...")
+		--wakaba.Log("Invdesc is not showing! skipping appendCurrentEntries...")
 		return
 	end
 	if not newEntries or type(newEntries) ~= "table" then
-		wakaba.Log("newEntries value invalid!")
+		--wakaba.Log("newEntries value invalid!")
 		return
 	end
 	if #newEntries == 0 then
@@ -1560,7 +1656,7 @@ function idesc:Update(player)
 				end
 			elseif Input.IsActionTriggered(ButtonAction.ACTION_SHOOTUP, player.ControllerIndex or 0)
 			or Input.IsButtonTriggered(Keyboard.KEY_PAGE_UP, 0)
-			or (REPENTOGON and Input.GetMouseWheel().Y > 0) then
+			or (idesc:getOptions("mouseaction") and Input.GetMouseWheel().Y > 0) then
 				istate.lastMouseMove = 0
 				istate.descScrollOffset = 0
 				inputready = false
@@ -1574,7 +1670,7 @@ function idesc:Update(player)
 				end
 			elseif Input.IsActionTriggered(ButtonAction.ACTION_SHOOTDOWN, player.ControllerIndex or 0)
 			or Input.IsButtonTriggered(Keyboard.KEY_PAGE_DOWN, 0)
-			or (REPENTOGON and Input.GetMouseWheel().Y < 0) then
+			or (idesc:getOptions("mouseaction") and Input.GetMouseWheel().Y < 0) then
 				istate.lastMouseMove = 0
 				istate.descScrollOffset = 0
 				inputready = false
@@ -1594,7 +1690,7 @@ function idesc:Update(player)
 			end
 		else
 			if Input.IsActionTriggered(ButtonAction.ACTION_SHOOTUP, player.ControllerIndex or 0)
-			or (REPENTOGON and Input.GetMouseWheel().Y > 0) then
+			or (idesc:getOptions("mouseaction") and Input.GetMouseWheel().Y > 0) then
 				istate.lastMouseMove = 0
 				istate.descScrollOffset = 0
 				inputready = false
@@ -1620,7 +1716,7 @@ function idesc:Update(player)
 					istate.listprops.offset = 0
 				end
 			elseif Input.IsActionTriggered(ButtonAction.ACTION_SHOOTDOWN, player.ControllerIndex or 0)
-			or (REPENTOGON and Input.GetMouseWheel().Y < 0) then
+			or (idesc:getOptions("mouseaction") and Input.GetMouseWheel().Y < 0) then
 				istate.lastMouseMove = 0
 				istate.descScrollOffset = 0
 				inputready = false
@@ -1657,13 +1753,9 @@ function idesc:RenderEarly()
 	if istate.showList and not EID.CachingDescription then
 		if not istate.listprops.listonly then
 			local alpha = idesc:getOptions("listdimmeralpha")
-			if REPENTOGON then
-				local ntColor = idesc.BackgroundSprite.Color
-				ntColor.A = alpha
-				idesc.BackgroundSprite.Color = ntColor
-			else
-				idesc.BackgroundSprite.Color = Color(1, 1, 1, alpha, 0, 0, 0)
-			end
+			local ntColor = idesc.BackgroundSprite.Color
+			ntColor.A = alpha
+			idesc.BackgroundSprite.Color = ntColor
 			local x = EID:getScreenSize().X
 			local y = EID:getScreenSize().Y
 			idesc.BackgroundSprite:Render(Vector(x/2, y/2), Vector(0,0), Vector(0,0))
@@ -1779,10 +1871,11 @@ function idesc:Render()
 				local renderpos = Vector(x - optionsOffset, optionsOffsetY + ((iv-1) * (height + 1) * 2)) - Vector(offset * 10, offset * -10)
 				renderpos = renderpos + Vector(currCol * 24, 0)
 				renderpos = renderpos + Vector(currCol * gutterX, (iv-1) * gutterY)
+				--[[ 
 				if wakaba.Flags.thumbnailInvDescList then
 					renderpos = renderpos + Vector(0, currCol * 4)
 				end
-
+					]]
 				local iconrenderpos = renderpos + Vector(-23, ((height + 0) / 2) - 4)
 				local qtextrenderpos = renderpos + Vector(-26, -2)
 				local etextrenderpos = renderpos + Vector(-9, 16)
@@ -1810,9 +1903,9 @@ function idesc:Render()
 					EID:renderString(extIcon, renderpos + iconOffsetPos, Vector(1,1), color)
 				elseif obj.Icon then
 					EID:renderInlineIcons({{obj.Icon,0}}, renderpos.X + iconOffsetPos.X, renderpos.Y + iconOffsetPos.Y)
-				elseif REPENTOGON and (entry.RenderType and entry.RenderType == "besitary") and (entry.Entity and wakaba:getEntityConfig(entry.Entity)) then
+				elseif (entry.RenderType and entry.RenderType == "besitary") and (entry.Entity and idesc:getEntityConfig(entry.Entity)) then
 					local sprite = entry.CachedSprite
-					local entityConf = wakaba:getEntityConfig(entry.Entity) ---@cast entityConf EntityConfigEntity
+					local entityConf = idesc:getEntityConfig(entry.Entity) ---@cast entityConf EntityConfigEntity
 					if not sprite then
 						local anm2 = entityConf:GetBestiaryAnm2Path()
 						if anm2 == nil or anm2 == "" then
@@ -1845,7 +1938,7 @@ function idesc:Render()
 				if extraIcon then
 					EID:renderString(extraIcon, etextrenderpos, Vector(1,1), color)
 				end
-				if innerText then
+				if idesc:getOptions("allowinnertext") and innerText then
 					idesc.cf:DrawStringScaledUTF8(innerText, intextrenderpos.X, intextrenderpos.Y, 1.0, 1.0, KColor(1,1,1,1.0,0,0,0), 1 ,false)
 				end
 				if isHighlighted then
@@ -1945,9 +2038,9 @@ function idesc:Render()
 					EID:renderString(extIcon, renderpos + iconOffsetPos, Vector(1,1), color)
 				elseif obj.Icon then
 					EID:renderInlineIcons({{obj.Icon,0}}, renderpos.X + iconOffsetPos.X, renderpos.Y + iconOffsetPos.Y)
-				elseif REPENTOGON and (entry.RenderType and entry.RenderType == "besitary") and (entry.Entity and wakaba:getEntityConfig(entry.Entity)) then
+				elseif (entry.RenderType and entry.RenderType == "besitary") and (entry.Entity and idesc:getEntityConfig(entry.Entity)) then
 					local sprite = entry.CachedSprite
-					local entityConf = wakaba:getEntityConfig(entry.Entity) ---@cast entityConf EntityConfigEntity
+					local entityConf = idesc:getEntityConfig(entry.Entity) ---@cast entityConf EntityConfigEntity
 					if not sprite then
 						local anm2 = entityConf:GetBestiaryAnm2Path()
 						if anm2 == nil or anm2 == "" then
@@ -2045,7 +2138,7 @@ function idesc:Render()
 			EID:renderIndicator(selEntry.Entity, 1) -- TODO 사용 중인 캐릭터 커서로 변경
 		end
 
-		if REPENTOGON then
+		if idesc:getOptions("mouseaction") then
 			idesc:handleMouse()
 		end
 
@@ -2060,7 +2153,7 @@ function idesc:Render()
 			idesc.IconBg2Sprite:ReplaceSpritesheet(0, "gfx/ui/wakaba/invdesc/border_"..res.Base..".png", true)
 			idesc.IconBg2Sprite:ReplaceSpritesheet(1, "gfx/ui/wakaba/invdesc/deco_"..res.Top..".png", true)
 
-			local design = wakaba:getOptionValue("frametype")
+			local design = idesc:getOptions("frametype", 0)
 			idesc.IconBg2Sprite:SetFrame("Base", design)
 			idesc.IconBg2Sprite:SetOverlayFrame("Top", design)
 
@@ -2148,7 +2241,7 @@ end
 idesc:AddCallback(ModCallbacks.MC_INPUT_ACTION, idesc.InputAction)
 
 
-wakaba:AddCallback("WakabaCallbacks.INVENTORY_DESCRIPTIONS_PRE_LIST_CLOSE", function()
+idesc:AddCallback("WakabaCallbacks.INVENTORY_DESCRIPTIONS_PRE_LIST_CLOSE", function()
 	local istate = idesc.state
 	local iListPropName = idesc:getListPropName()
 	if istate.showList and iListPropName == "wakaba_dc_shortcut" then
@@ -2160,7 +2253,7 @@ wakaba:AddCallback("WakabaCallbacks.INVENTORY_DESCRIPTIONS_PRE_LIST_CLOSE", func
 	end
 end)
 
-wakaba:AddPriorityCallback(ModCallbacks.MC_POST_PLAYER_RENDER, CallbackPriority.IMPORTANT, function(_, player)
+idesc:AddPriorityCallback(ModCallbacks.MC_POST_PLAYER_RENDER, CallbackPriority.IMPORTANT, function(_, player)
 	local istate = idesc.state
 	local iListPropName = idesc:getListPropName()
 	if istate.showList and iListPropName == "wakaba_dc_shortcut" then
@@ -2207,13 +2300,13 @@ local buttonsToCheck = {
 }
 InvDescButtonCheck = buttonsToCheck
 
-wakaba.InvDescCheckFrame = 0
+idesc.InvDescCheckFrame = 0
 
 -- 블루 아카이브 불릿타임, 와카바 모드 한정으로만 적용
-wakaba:AddCallback(ModCallbacks.MC_PRE_PLAYER_RENDER, function (_, player) ---@param player EntityPlayer
+idesc:AddCallback(ModCallbacks.MC_PRE_PLAYER_RENDER, function (_, player) ---@param player EntityPlayer
 	if idesc:getOptions("invonbattle") ~= "slowdown" or not istate.showList then return end
 	local currentFrame = Isaac.GetFrameCount()
-	if currentFrame <= wakaba.InvDescCheckFrame or currentFrame % 45 == 0 then return end
+	if currentFrame <= idesc.InvDescCheckFrame or currentFrame % 45 == 0 then return end
 	for _, action in ipairs(buttonsToCheck) do
 		if Input.IsActionTriggered(action, player.ControllerIndex or 0) then
 			player:Update()
@@ -2222,10 +2315,8 @@ wakaba:AddCallback(ModCallbacks.MC_PRE_PLAYER_RENDER, function (_, player) ---@p
 	end
 end)
 
-wakaba:AddCallback(ModCallbacks.MC_PRE_UPDATE, function(_)
+idesc:AddCallback(ModCallbacks.MC_PRE_UPDATE, function(_)
 	if idesc:getOptions("invonbattle") ~= "slowdown" then return end
-	--local currentFrame = Isaac.GetFrameCount()
-	--if currentFrame <= wakaba.InvDescCheckFrame then return end
 	local istate = idesc.state
 	if istate.showList then
 		if Isaac.GetFrameCount() % 45 ~= 0 then
@@ -2389,7 +2480,7 @@ function idesc:tme()
 		local ei = {}
 		local rng = RNG()
 		local failedCnt = 0
-		rng:SetSeed(wakaba.G:GetLevel():GetDungeonPlacementSeed(), 35)
+		rng:SetSeed(game:GetLevel():GetDungeonPlacementSeed(), 35)
 		while #entries < capacity and failedCnt < 20 do
 			local entryIndex = rng:RandomInt(size) + minModdedItemsID
 			if not has(ei, entryIndex) and config:GetCollectible(entryIndex) and config:GetCollectible(entryIndex):IsAvailable() then
@@ -2422,23 +2513,23 @@ end
 --#region 사운드
 
 function idesc:cancelLoopSound()
-	if SFXManager():IsPlaying(wakaba.Enums.SoundEffects.INVDESC_LIST_LOOP) then
-		SFXManager():Stop(wakaba.Enums.SoundEffects.INVDESC_LIST_LOOP)
+	if SFXManager():IsPlaying(idesc.SOUND_LIST_LOOP) then
+		SFXManager():Stop(idesc.SOUND_LIST_LOOP)
 	end
 end
 
-wakaba:AddCallback("WakabaCallbacks.INVENTORY_DESCRIPTIONS_POST_LIST_OPEN", function()
+idesc:AddCallback("WakabaCallbacks.INVENTORY_DESCRIPTIONS_POST_LIST_OPEN", function()
 	if idesc:getOptions("invtogglesound") then
-		SFXManager():Play(wakaba.Enums.SoundEffects.INVDESC_LIST_ON, idesc:getOptions("invtogglevolume") or 2)
+		SFXManager():Play(idesc.SOUND_LIST_ON, idesc:getOptions("invtogglevolume") or 2)
 	end
 	if idesc:getOptions("invloopsound") then
-		SFXManager():Play(wakaba.Enums.SoundEffects.INVDESC_LIST_LOOP, idesc:getOptions("invloopvolume") or 2, 2, true)
+		SFXManager():Play(idesc.SOUND_LIST_LOOP, idesc:getOptions("invloopvolume") or 2, 2, true)
 	end
 end)
 
-wakaba:AddCallback("WakabaCallbacks.INVENTORY_DESCRIPTIONS_POST_LIST_CLOSE", function()
+idesc:AddCallback("WakabaCallbacks.INVENTORY_DESCRIPTIONS_POST_LIST_CLOSE", function()
 	if idesc:getOptions("invtogglesound") then
-		SFXManager():Play(wakaba.Enums.SoundEffects.INVDESC_LIST_OFF, idesc:getOptions("invtogglevolume") or 2)
+		SFXManager():Play(idesc.SOUND_LIST_OFF, idesc:getOptions("invtogglevolume") or 2)
 	end
 	idesc:cancelLoopSound()
 end)

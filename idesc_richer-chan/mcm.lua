@@ -15,7 +15,6 @@ local function isKorean()
 end
 
 local idesc = InventoryDescriptions
-local options = idesc.options
 local MCM = ModConfigMenu
 
 MCM.RemoveCategory("Inventory Desc")
@@ -39,7 +38,8 @@ MCM.AddText("Inventory Desc", function() return "options from External Item Desc
 MCM.AddSpace("Inventory Desc")
 end
 
-
+MCM.AddSpace("Inventory Desc")
+MCM.AddText("Inventory Desc", function() return isKorean() and "- 키 설정 -" or "- Keybinds -" end)
 MCM.AddSetting(
 	"Inventory Desc",
 	{
@@ -48,7 +48,7 @@ MCM.AddSetting(
 			return idesc:getOptions("listkey")
 		end,
 		Display = function()
-			local currentValue = options.listkey
+			local currentValue = idesc:getOptions("listkey")
 			local displayString = isKorean() and "목록 토글키 : " or "List toggle key : "
 			local key = isKorean() and "없음" or "None"
 			if currentValue > -1 then
@@ -62,7 +62,7 @@ MCM.AddSetting(
 		end,
 		Popup = function()
 
-			local currentValue = options.listkey
+			local currentValue = idesc:getOptions("listkey")
 
 			local goBackString = "back"
 			if ModConfigMenu.Config.LastBackPressed then
@@ -178,7 +178,37 @@ MCM.AddSetting(
 		end
 	}
 )
+MCM.AddSetting(
+	"Inventory Desc",
+	{
+		Type = ModConfigMenu.OptionType.BOOLEAN,
+		CurrentSetting = function()
+			return idesc:getOptions("mouseaction")
+		end,
+		Display = function()
+			local onOff = "False"
+			if idesc:getOptions("mouseaction") then
+				onOff = "True"
+			end
+			return (isKorean() and "마우스 컨트롤 : " or 'Mouse control: ') .. onOff
+		end,
+		OnChange = function(currentBool)
+			idesc:setOptions("mouseaction", currentBool)
+		end,
+		Info = function ()
+			return isKorean() and {
+				"마우스 액션을 허용합니다.",
+				"마우스 휠로 스크롤이 가능합니다.",
+			} or {
+				"Allows mouse action for list",
+				"Wheels scroll list",
+			}
+		end
+	}
+)
 
+MCM.AddSpace("Inventory Desc")
+MCM.AddText("Inventory Desc", function() return isKorean() and "- 표시 -" or "- Display -" end)
 local historyModes = {"id", "history", "history_noicon"}
 MCM.AddSetting(
 	"Inventory Desc",
@@ -191,7 +221,7 @@ MCM.AddSetting(
 		Maximum = 3,
 		ModifyBy = 1,
 		Display = function()
-			return (isKorean() and "아이템 표시 방식 : " or "Collectible Display: ") .. idesc:getOptions("invpassivehistorymode")
+			return (isKorean() and "아이템 표시 방식 : " or "Collectible Display: ") .. (idesc:getOptions("invpassivehistorymode") or "id")
 		end,
 		OnChange = function(current)
 			idesc:setOptions("invpassivehistorymode", historyModes[current])
@@ -399,28 +429,31 @@ MCM.AddSetting(
 		Maximum = 3,
 		ModifyBy = 1,
 		Display = function()
-			return (isKorean() and "적이 있는 상태 : " or "Behavior in battle: ") .. idesc:getOptions("invonbattle")
+			return (isKorean() and "백그라운드 행동 : " or "Background behavior: ") .. (idesc:getOptions("invonbattle") or "slowdown")
 		end,
 		OnChange = function(current)
 			idesc:setOptions("invonbattle", behaviors[current])
 		end,
 		Info = function ()
 			return isKorean() and {
-				"방에 적이 있을 때 InvDesc 행동 여부를 설정합니다. (기본값 : slowdown)",
-				"slowdown: 불릿타임, nolist : 목록 강제 해제, normal : 목록 유지",
+				"InvDesc 행동 여부를 설정합니다. (기본값 : slowdown)",
+				"slowdown: 불릿타임, nolist : 적이 있을 때 목록 강제 해제, normal : 항상 표시",
 			} or {
-				"List behavior while in battle (Default = slowdown)",
+				"List behavior (Default = slowdown)",
 				"slowdown: Blue Archive-ish bullet time",
-				"nolist : Disallow list, normal : Allow list",
+				"nolist : Disallow list on battle, normal : Always show list",
 			}
 		end
 	}
 )
 
+MCM.AddSpace("Inventory Desc")
+MCM.AddText("Inventory Desc", function() return isKorean() and "- 스타일 -" or "- Styles -" end)
 MCM.AddSetting(
 	"Inventory Desc",
 	{
 		Type = ModConfigMenu.OptionType.NUMBER,
+		Attribute = "frametype",
 		CurrentSetting = function()
 			return idesc:getOptions("frametype")
 		end,
@@ -434,9 +467,10 @@ MCM.AddSetting(
 			--and (focus.subcategory and focus.subcategory.Name == "InvDesc")
 			and (focus.option and focus.option.Attribute == "frametype")
 			then
+				
 				idesc.state.demoTiles = true
 			end
-			return (isKorean() and "목록 아이콘 스타일 : " or "Frame Style: ") .. idesc:getOptions("frametype")
+			return (isKorean() and "목록 아이콘 스타일 : " or "Frame Style: ") .. (idesc:getOptions("frametype") or 0)
 		end,
 		OnChange = function(current)
 			idesc:setOptions("frametype", current)
@@ -472,6 +506,8 @@ MCM.AddSetting(
 	}
 )
 
+MCM.AddSpace("Inventory Desc")
+MCM.AddText("Inventory Desc", function() return isKorean() and "- 사운드 -" or "- Sounds -" end)
 MCM.AddSetting(
 	"Inventory Desc",
 	{
