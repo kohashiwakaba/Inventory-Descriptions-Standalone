@@ -1,3 +1,4 @@
+---@diagnostic disable
 
 local currentStrVersion = "v2.83 2026-12-25"
 local currentVersion = 20830
@@ -79,12 +80,14 @@ local idescEIDType = {
 	TRINKET = EntityType.ENTITY_PICKUP,
 	CARD = EntityType.ENTITY_PICKUP,
 	PILL = EntityType.ENTITY_PICKUP,
+	RICHER = -996,
 }
 InvDescEIDType = idescEIDType
 
 ---@enum InvDescEIDVariant
 local idescEIDVariant = {
 	DEFAULT = -1,
+	RICHER_UNIFORM = 0,
 }
 InvDescEIDVariant = idescEIDVariant
 
@@ -1534,4 +1537,4 @@ end)
 
 
 
-print("InvDesc "..currentStrVersion.." standalone Loaded")
+print("InvDesc Legacy "..currentStrVersion.." Loaded")

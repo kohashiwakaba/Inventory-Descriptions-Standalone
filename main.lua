@@ -9,7 +9,8 @@ if not EID then return end
 if EIDKR then return end
 
 if REPENTANCE_PLUS and REPENTOGON then
-	include("richer-chan.core") -- version 3.x, REPENTOGON only
+	include("idesc_richer-chan.core") -- version 3.x, REPENTOGON only
+	include('idesc_richer-chan.screenhelper')
 else
 	include("legacy.core") -- version 2.x, no longer maintained
 end
