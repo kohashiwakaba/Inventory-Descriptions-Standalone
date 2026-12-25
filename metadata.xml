@@ -1,19 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <metadata>
-    <name>'Inventory Descriptions [REP/WIP]</name>
+    <name>'Inventory Descriptions [REP+/RGON]</name>
     <directory>invdesc wakaba</directory>
     <id>3255660204</id>
-    <description>Inventory Descriptions is one of exclusive feature from Pudding & Wakaba mod. Even though most features are adapted in EID's item modifier, there are still requests for this, so I decided to release this as seperate mod.
+    <description>Inventory Descriptions is an addon for EID, and one of QoL features in Pudding &amp; Wakaba mod, most of similar functions are in base EID as Item Reminder, but there are still requests for release this as separate mod, so I did.
 
-- Press F5 to show current held items, trinkets, etc.
-- Pressing F6 while in list toggles list and grid.
+- Pressing F5 shows current held item list
+- Pressing F6 while in list changes list mode (List &lt;&gt; Grid)
+- Requires REPENTOGON (Without it, legacy version will be used, which is no longer be updated)
+- Non-plus Repentance also will run legacy version
 
-- Some settings can be configured through Mod Config Menu.
--- REPENTOGON exclusive: An option to make passive list to 'History List', which sorts Isaac's earliest item first and shows which item got as certain item pool, making full reroll exploit useful.
+- v3+ exclusive:
+-- Item History
+-- Dark frames
+-- Pill status
+-- D8/Eden status
+-- Correct timer stop with Boss Rush/Hush
+-- Voided actives
 
-- This mod uses catinsurance's [url=https://github.com/catinsurance/IsaacSaveManager]IsaacSaveManager[/url]
+- catinsurance : [url=https://github.com/catinsurance/IsaacSaveManager]Save Manager[/url]
+- BDragon1727 : [url=https://bdragon1727.itch.io/custom-border-and-panels-menu-all-part]Tile images for v3+[/url]
 </description>
-    <version>2.1</version>
+    <version>3.0</version>
     <visibility>Public</visibility>
     <tag id="Lua"/>
 </metadata>
